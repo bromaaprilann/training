@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble Workshop - Official Edition</title>
+    <style>
+        :root {
+            --bg-page: #E3F2FD; 
+            --bg-container: #FFFFFF;
+            --text-main: #01579B;
+            --border-soft: #BBDEFB;
+            --bubble-1: radial-gradient(circle at 30% 30%, rgba(129, 212, 250, 0.7) 0%, rgba(1, 87, 155, 0.9) 60%, rgba(0, 39, 77, 1) 100%);
+            --bubble-2: radial-gradient(circle at 30% 30%, rgba(179, 229, 252, 0.7) 0%, rgba(13, 71, 161, 0.9) 60%, rgba(0, 33, 71, 1) 100%);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: var(--bg-page);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        header { width: 90vw; display: flex; justify-content: space-between; margin: 20px 0; align-items: center; }
+
+        #game-area {
+            position: relative;
+            width: 90vw;
+            height: 65vh;
+            background: var(--bg-container);
+            border: 1px solid var(--border-soft);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        .bubble {
+            position: absolute;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 5px 15px rgba(0, 56, 107, 0.2);
+        }
+
+        #question-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        .big-box-content {
+            width: 90%;
+            max-width: 700px;
+            background: white;
+            padding: 35px;
+            border-radius: 25px;
+            border: 2px solid var(--border-soft);
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(1, 87, 155, 0.15);
+        }
+
+        .q-text { font-size: 1.4rem; font-weight: 700; color: #012d50; margin-bottom: 20px; }
+        
+        #answer-area {
+            display: none;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f0f9ff;
+            border-left: 6px solid #01579B;
+            border-radius: 10px;
+            text-align: left;
+            font-size: 1.1rem;
+            color: #334155;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 35px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+            font-size: 1rem;
+            transition: 0.2s;
+            margin: 5px;
+        }
+
+        .primary-btn { background: #01579B; color: white; }
+        .secondary-btn { background: #e2e8f0; color: #475569; }
+
+        .btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>BUBBLE WORKSHOP</h2>
+        <div id="counter" style="font-weight:bold; color:#01579B;">Remaining: 10</div>
+        <button onclick="resetGame()" style="cursor:pointer; border:1px solid #01579B; background:white; color:#01579B; padding:5px 15px; border-radius:20px;">RESET BOARD</button>
+    </header>
+
+    <div id="game-area">
+        <div id="question-overlay">
+            <div class="big-box-content">
+                <div id="q-text" class="q-text"></div>
+                <div id="answer-area"></div>
+                
+                <button id="show-btn" class="btn primary-btn" onclick="revealAnswer()">SHOW ANSWER</button>
+                <button id="next-btn" class="btn secondary-btn" onclick="closeBox()" style="display:none;">CONTINUE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const masterQuestions = [
+            { q: "How do you know if the site is live?", a: "When you look at the domain, 'warhead' is no longer indicated." },
+            { q: "Aside from Warhead training, what other option does the client have to learn?", a: "The Help Documents." },
+            { q: "How will we know if the client has a design already?", a: "Click the 'eye' icon in the top right (View Site button) to check for a design." },
+            { q: "Client asks for password and ID prior to the appointment. Where can you find them?", a: "You can find this information in the Sales Panel or Podio." },
+            { q: "Client wants to change their account email on the Warhead dashboard?", a: "Navigate to System > Sites > Modify." },
+            { q: "Where can the client find pictures for their website?", a: "shutterstock.com — these are professional photos used by our design team." },
+            { q: "Client wants to change fonts, colors, or images. Where do you reroute them?", a: "Reroute them to the Revision Form." },
+            { q: "What is a common homework task for the client before the next appointment?", a: "Finish 1st appointment Teachable videos, review extra pages, remove unrelated products, and practice categorizing." },
+            { q: "Client wants help with business registration and reseller certificates. What do you advise?", a: "Advise that we are not licensed tax accountants. They should contact an accountant, the IRS, local county office, or use a service like Legal Zoom. Their state DOR number is in their onboarding email." },
+            { q: "What should you do if Warhead is not working properly?", a: "Clear browser cache, check connection, or escalate to technical support if the issue persists." }
+        ];
+
+        let currentQuestions = [];
+        let bubbleData = [];
+        let isPaused = false;
+
+        function initGame() {
+            const container = document.getElementById('game-area');
+            container.querySelectorAll('.bubble').forEach(b => b.remove());
+            currentQuestions = [...masterQuestions];
+            bubbleData = [];
+            isPaused = false;
+            document.getElementById('question-overlay').style.display = 'none';
+            updateCounter();
+
+            currentQuestions.forEach((q, i) => {
+                const size = 80 + Math.random() * 30;
+                const el = document.createElement('div');
+                el.className = 'bubble';
+                el.style.width = size + 'px'; el.style.height = size + 'px';
+                el.style.background = (i % 2 === 0) ? "var(--bubble-1)" : "var(--bubble-2)";
+                
+                let x = Math.random() * (container.clientWidth - size);
+                let y = Math.random() * (container.clientHeight - size);
+                let dx = (Math.random() - 0.5) * 2;
+                let dy = (Math.random() - 0.5) * 2;
+
+                el.onclick = () => {
+                    if (isPaused) return;
+                    showQuestion(q);
+                    el.remove();
+                    currentQuestions = currentQuestions.filter(item => item !== q);
+                    updateCounter();
+                };
+
+                container.appendChild(el);
+                bubbleData.push({ el, x, y, dx, dy, size });
+            });
+        }
+
+        function showQuestion(q) {
+            isPaused = true;
+            document.getElementById('q-text').textContent = q.q;
+            document.getElementById('answer-area').textContent = q.a;
+            document.getElementById('answer-area').style.display = 'none';
+            document.getElementById('show-btn').style.display = 'inline-block';
+            document.getElementById('next-btn').style.display = 'none';
+            document.getElementById('question-overlay').style.display = 'flex';
+        }
+
+        function revealAnswer() {
+            document.getElementById('answer-area').style.display = 'block';
+            document.getElementById('show-btn').style.display = 'none';
+            document.getElementById('next-btn').style.display = 'inline-block';
+        }
+
+        function closeBox() {
+            document.getElementById('question-overlay').style.display = 'none';
+            isPaused = false;
+            if (currentQuestions.length === 0) {
+                document.getElementById('q-text').textContent = "Excellent! You have completed the training Workshop.";
+                document.getElementById('answer-area').style.display = 'none';
+                document.getElementById('next-btn').style.display = 'none';
+                document.getElementById('question-overlay').style.display = 'flex';
+            }
+        }
+
+        function updateCounter() {
+            document.getElementById('counter').textContent = `Remaining: ${currentQuestions.length}`;
+        }
+
+        function animate() {
+            const container = document.getElementById('game-area');
+            if (!isPaused) {
+                bubbleData.forEach(b => {
+                    if (b.el.parentNode) {
+                        b.x += b.dx; b.y += b.dy;
+                        if (b.x <= 0 || b.x >= container.clientWidth - b.size) b.dx *= -1;
+                        if (b.y <= 0 || b.y >= container.clientHeight - b.size) b.dy *= -1;
+                        b.el.style.left = b.x + 'px'; b.el.style.top = b.y + 'px';
+                    }
+                });
+            }
+            requestAnimationFrame(animate);
+        }
+
+        initGame();
+        animate();
+    </script>
+</body>
+</html>
